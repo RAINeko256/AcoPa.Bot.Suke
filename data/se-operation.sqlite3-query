@@ -1,0 +1,9 @@
+-- database: /Users/user/github/ACPbot-sub/data/db.sqlite3
+SELECT
+    *
+FROM
+    songs;
+
+delete from songs
+where
+    id = 4;
