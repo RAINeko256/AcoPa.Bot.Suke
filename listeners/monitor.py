@@ -18,6 +18,16 @@ pattern = "https?://[A-Za-z0-9_/:%#$&?()~.=+-]+?(?=https?:|[^A-Za-z0-9_/:%#$&?()
 # URL Regex (Simple one, can be improved)
 URL_PATTERN = re.compile(pattern)
 
+class DuplicatePostersView(discord.ui.View):
+    def __init__(self, posters_info):
+        super().__init__(timeout=60)
+        self.posters_info = posters_info # List of strings "Name (ID)"
+
+    @discord.ui.button(label="全員見る", style=discord.ButtonStyle.secondary)
+    async def show_all(self, interaction: discord.Interaction, button: discord.ui.Button):
+        content = "投稿した人たち:\n" + "\n".join(self.posters_info)
+        await interaction.response.send_message(content, ephemeral=True)
+
 class Monitor(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -122,19 +132,40 @@ class Monitor(commands.Cog):
                          return
 
         # 4. Check Duplicate
-        existing_song = await Songs.filter(url=url).first()
-        if existing_song:
-            # Resolve username
-            user = self.bot.get_user(existing_song.user_id)
-            if not user:
-                try:
-                    user = await self.bot.fetch_user(existing_song.user_id)
-                except:
-                    user = None
+        existing_songs = await Songs.filter(url=url).all()
+        if existing_songs:
+            posters_names = []
+            posters_info = [] # For the button
             
-            user_name = user.display_name if user else f"Unknown({existing_song.user_id})"
-            await message.reply(f"{user_name}さんも知っているようです！ (既出ID: {existing_song.id})")
-            return
+            for s in existing_songs:
+                u = self.bot.get_user(s.user_id)
+                if not u:
+                    try:
+                        u = await self.bot.fetch_user(s.user_id)
+                    except:
+                        u = None
+                
+                name = u.display_name if u else f"Unknown({s.user_id})"
+                posters_names.append(name)
+                posters_info.append(f"{name} ({s.user_id})")
+
+            # Remove duplicates names if multiple posts by same user (though unlikely given 1/day limit)
+            unique_posters = []
+            seen = set()
+            for name in posters_names:
+                if name not in seen:
+                    unique_posters.append(name)
+                    seen.add(name)
+
+            if len(unique_posters) >= 4:
+                display_names = ", ".join(unique_posters[:3])
+                view = DuplicatePostersView(posters_info)
+                await message.reply(f"{display_names}さん、ほか{len(unique_posters)-3}名も知っているようです！", view=view)
+            else:
+                display_names = ", ".join(unique_posters)
+                await message.reply(f"{display_names}さんも知っているようです！")
+            
+            # Note: No return here, proceed to save the new post as well.
 
 
         # 5. Save Data

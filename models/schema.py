@@ -9,8 +9,8 @@ class Users(models.Model):
 
 class Songs(models.Model):
     id = fields.IntField(pk=True)
-    url = fields.CharField(max_length=2048, unique=True, index=True, description="Song URL")
-    user_id = fields.BigIntField(description="Discord User ID of the poster")
+    url = fields.CharField(max_length=2048, index=True, description="Song URL")
+    user_id = fields.BigIntField(index=True, description="Discord User ID of the poster")
     message_id = fields.BigIntField(null=True, unique=True, description="Discord Message ID")
     comment = fields.TextField(null=True, description="Comment text")
     created_at = fields.DatetimeField(auto_now_add=True, description="Posted timestamp")

@@ -2,12 +2,14 @@ import discord
 from discord.ext import commands
 from discord import app_commands
 from models.schema import Songs
+import os
 
 class GachaSong(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self.target_thread_id = int(os.getenv('TARGET_THREAD_ID') or 0)
 
-    @app_commands.command(name="gacha-song", description="Get a random song recommendation")
+    @app_commands.command(name="gacha-song", description="おすすめの曲をランダムに取得します")
     async def gacha_song(self, interaction: discord.Interaction):
         # Count songs
         count = await Songs.all().count()
@@ -16,25 +18,20 @@ class GachaSong(commands.Cog):
             return
 
         # Get random song
-        # SQLite supports RANDOM(). Tortoise via Count/Random?
-        # Tortoise logic:
-        # song = await Songs.annotate(order=Random()).order_by('order').first()  <-- This might be DB specific
-        # Simple alternative if not huge DB: Fetch all IDs, pick one? No, inefficient.
-        # SQLite: .annotate(uuid=Random()).order_by('uuid')?
-        
-        # Let's try native SQL or the annotate approach if Random is available.
-        # Tortoise doesn't have a built-in Random function wrapper in all versions nicely.
-        # However, `from tortoise.contrib.sqlite.functions import Random` might work?
-        # Or generic function.
-        
-        # Safe fallback: Get random offset.
         import random
         offset = random.randint(0, count - 1)
         song = await Songs.all().offset(offset).first()
         
         if song:
+            # Construct message link
+            # Format: https://discord.com/channels/{guild_id}/{channel_id}/{message_id}
+            guild_id = interaction.guild_id or "@me"
+            channel_id = self.target_thread_id
+            
+            message_link = f"https://discord.com/channels/{guild_id}/{channel_id}/{song.message_id}" if song.message_id else "不明"
+            
             await interaction.response.send_message(
-                f"🎵 おすすめの一曲: {song.url}\nコメント: {song.comment}",
+                f"🎵 おすすめの一曲: {song.url}\nコメント: {song.comment}\n最初に紹介された投稿へのリンク：{message_link}",
                 ephemeral=True
             )
         else:

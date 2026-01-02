@@ -55,7 +55,7 @@ class SyncDB(commands.Cog):
             url = urls[0]
             if not self.is_allowed_domain(url): continue
             
-            exists = await Songs.filter(url=url).exists()
+            exists = await Songs.filter(url=url, message_id=message.id).exists()
             if not exists:
                 comment = message.content.replace(url, "").strip()
                 await Songs.create(
