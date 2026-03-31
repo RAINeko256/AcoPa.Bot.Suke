@@ -16,6 +16,7 @@ GUILD_ID = os.getenv('GUILD_ID')
 intents = discord.Intents.default()
 intents.message_content = True
 
+
 class MusicBot(commands.Bot):
     def __init__(self):
         super().__init__(
@@ -49,7 +50,7 @@ class MusicBot(commands.Bot):
         #     guild = discord.Object(id=GUILD_ID)
         #     self.tree.copy_global_to(guild=guild)
         #     await self.tree.sync(guild=guild)
-        
+
     async def close(self):
         await close_db()
         await super().close()
@@ -60,6 +61,7 @@ class MusicBot(commands.Bot):
         print(f'Logged in as {self.user} (ID: {self.user.id})')
         print('------')
 
+
 def main():
     if not TOKEN:
         print("Error: DISCORD_BOT_TOKEN not found in .env")
@@ -67,6 +69,7 @@ def main():
 
     bot = MusicBot()
     bot.run(TOKEN)
+
 
 if __name__ == '__main__':
     main()

@@ -16,6 +16,7 @@ ALLOWED_DOMAINS = [
 ]
 URL_PATTERN = re.compile(r'https?://(?:[-\w./?%&=+!#;:@()*$,])+')
 
+
 class SyncDB(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -31,10 +32,10 @@ class SyncDB(commands.Cog):
         return False
 
     @app_commands.command(name="sync-db", description="過去のメッセージをデータベースに同期します (管理者のみ実行可能)")
-    @app_commands.checks.has_permissions(administrator=True) 
+    @app_commands.checks.has_permissions(administrator=True)
     async def sync_db(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        
+
         thread = self.bot.get_channel(self.target_thread_id)
         if not thread:
             # Try fetching if not in cache
@@ -46,15 +47,18 @@ class SyncDB(commands.Cog):
 
         added_count = 0
         skipped_count = 0
-        
+
         async for message in thread.history(limit=None, oldest_first=True):
-            if message.author.bot: continue
-            
+            if message.author.bot:
+                continue
+
             urls = self.extract_urls(message.content)
-            if len(urls) != 1: continue
+            if len(urls) != 1:
+                continue
             url = urls[0]
-            if not self.is_allowed_domain(url): continue
-            
+            if not self.is_allowed_domain(url):
+                continue
+
             exists = await Songs.filter(url=url, message_id=message.id).exists()
             if not exists:
                 comment = message.content.replace(url, "").strip()
@@ -67,13 +71,22 @@ class SyncDB(commands.Cog):
                 )
                 user, _ = await Users.get_or_create(user_id=message.author.id)
                 if not user.last_post_at or user.last_post_at < message.created_at:
-                        user.last_post_at = message.created_at
-                        await user.save()
+                    user.last_post_at = message.created_at
+                    await user.save()
                 added_count += 1
             else:
                 skipped_count += 1
-        
+
+            # ✅ リアクションがなければ付ける
+            has_reaction = any(str(r.emoji) == "✅" and r.me for r in message.reactions)
+            if not has_reaction:
+                try:
+                    await message.add_reaction("✅")
+                except Exception:
+                    pass
+
         await interaction.followup.send(f"Sync complete. Added: {added_count}, Skipped: {skipped_count}")
+
 
 async def setup(bot):
     await bot.add_cog(SyncDB(bot))
